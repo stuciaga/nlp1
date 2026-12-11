@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    
+    
+    
+    <!-- Non social metatags -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <meta name="theme-color" content="#157878">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    
+    
+    <title>A for Apple, B for Broken? How One Word Fixed a Small Model</title>
+    
+    
+    <!-- jekyll-seo-tag -->
+    
+    
+    <link rel="canonical" href="http://localhost:4000/nlp1/2026/12/11/group53.html">
+    
+    
+    <link rel="alternate" type="application/rss+xml" title="NLP1" href="http://localhost:4000/nlp1/feed.xml">
+    
+    
+    <link rel="shortcut icon" href="http://localhost:4000/nlp1/favicon.ico">
+    
+    <meta name="robots" content="noarchive">
+    
+    <!-- <link rel="alternate" media="only screen and (max-width: 640px)" href="">
+        <link rel="alternate" media="handheld" href=""> -->
+        
+        
+        <link rel="stylesheet" href="http://localhost:4000/nlp1/assets/css/style.css?v=fd1d5ca70f06d668ec16784944bffec773d09ac5">
+    </head>
+    <body>
+        
+        <header class="site-header" role="banner">
+
+  <div class="wrapper">
+    
+    
+
+    
+      <a class="site-title" href="http://localhost:4000/nlp1/">NLP1</a>
+    
+
+    
+      <nav class="site-nav">
+        <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+        <label for="nav-trigger">
+          <span class="menu-icon">
+            <svg viewBox="0 0 18 15" width="18px" height="15px">
+              <path fill="#424242" d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.031C17.335,0,18,0.665,18,1.484L18,1.484z"/>
+              <path fill="#424242" d="M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0c0-0.82,0.665-1.484,1.484-1.484 h15.031C17.335,6.031,18,6.696,18,7.516L18,7.516z"/>
+              <path fill="#424242" d="M18,13.516C18,14.335,17.335,15,16.516,15H1.484C0.665,15,0,14.335,0,13.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.031C17.335,12.031,18,12.696,18,13.516L18,13.516z"/>
+            </svg>
+          </span>
+        </label>
+
+        <div class="trigger">
+          
+            
+            
+              
+                <a class="page-link" href="http://localhost:4000/nlp1/about/">About</a>
+              
+            
+          
+            
+            
+              
+                <a class="page-link" href="http://localhost:4000/nlp1/blog/">Blog</a>
+              
+            
+          
+            
+            
+              
+                <a class="page-link" href="http://localhost:4000/nlp1/past/">Past editions of NLP1</a>
+              
+            
+          
+        </div>
+      </nav>
+    
+  </div>
+</header>
+
+        
+        
+        
+        
+        
+        
+        <section class="page-header">
+            <h1 class="project-name">A for Apple, B for Broken? How One Word Fixed a Small Model</h1>
+            <h2 class="project-tagline"></h2>
+            
+            
+            <!-- Post tagline -->
+            
+            <h2 class="project-date">
+                <time datetime="2026-12-11T00:00:00+01:00" itemprop="datePublished">
+                    
+                    Dec 11, 2026
+                </time>
+                
+                
+            </h2>
+            
+            <!-- End: Post tagline -->
+        </section>
+        
+        <section class="main-content">
+            
+            <article itemscope itemtype="http://schema.org/BlogPosting">
+
+  <!-- <header class="post-header">
+    <h1 class="post-title" itemprop="name headline">A for Apple, B for Broken? How One Word Fixed a Small Model</h1>
+    <p class="post-meta">
+      <time datetime="2026-12-11T00:00:00+01:00" itemprop="datePublished">
+        
+        Dec 11, 2026
+      </time>
+      </p>
+  </header> -->
+
+  <div itemprop="articleBody">
+    <!-- Introduction -->
+<p>If you ask a model “Is this movie review positive?”, you expect a yes or no. Instead, you get “B” almost all the time, regardless of what the review says. The answer is useless, even though the model reads the review.</p>
+
+<p>The model has 0.5 billion parameters, and the task is simple: label each IMDB review as positive or negative. So why does it fail? The model can judge sentiment. What it gets wrong is how it reports that judgement. It answers with a letter when expecting a word as a response. The mismatch between the two causes the failure, and the rest of this blog displays how effective a small change made to the question can fix it.</p>
+
+<h2 id="the-dataset-a-letter-with-missing-pages-and-censored-words">The dataset: A letter with missing pages and censored words</h2>
+
+<p>You receive a letter with the last page torn off, and with some words censored. You would not trust a summary until you knew what was actually missing. The data used is like that letter, and three things are missing or distorted.</p>
+
+<ol>
+  <li>
+    <p>The dataset itself 
+IMDB is a dataset of movie reviews labelled positive or negative, released for sentiment research.</p>
+  </li>
+  <li>
+    <p>The missing last page</p>
+  </li>
+</ol>
+
+<p>Above 12% exceeded the 512 token limit, causing the model to only read the start of the reviews. Unfortunately, the verdict tends to be at the end, meaning the model could miss the page that matters most.</p>
+
+<ol>
+  <li>Which words are censored?</li>
+</ol>
+
+<p>Negations such as “not” and “never” appeared around 3.38 times per review. The default tokenizer setup removes stopwords and punctuation, reducing the negation to 0.26. A review that says “was not good” would read as “was good”, completely changing the sentiment of the review.</p>
+
+<p>A letter with missing pages can still be read, but only if you know which pages are gone. Check the data before you trust the results.</p>
+
+<h2 id="what-we-tested">What we tested</h2>
+
+<p>We wanted to know how far a tiny model could get with nothing but a prompt. So we took two instruction-tuned models. Qwen2.5-0.5B-Instruct is the one from the course tutorial, and it belongs to the family described by the Qwen Team (2024). Llama-3.2-1B-Instruct is one we added, from the Llama 3 family of Grattafiori et al. (2024). We asked each one to label the 24,678 IMDB test reviews. Maas et al. (2011) released the dataset.</p>
+
+<p>Every review went in with a short instruction, for example: “Classify the sentiment of the following movie review. Options: negative, positive. Answer with a single word (negative/positive) and nothing else.” We read the reply with a strict parser. If the model named both labels or neither, we counted the answer as invalid and tracked how often that happened. Reviews were cut at 512 tokens, and the model always gave its most likely answer (greedy decoding).</p>
+
+<p>We tried two ways of asking. With letter framing, the options look like “(A) negative, (B) positive” and the model answers with a letter. With word framing, it answers with the label itself.</p>
+
+<p><img src="/nlp1/assets/blog/2026/group53/setup.png" alt="How a review becomes a label, and the two ways we asked for it" /></p>
+
+<p>We report accuracy with 95% bootstrap confidence intervals. To compare two systems, we bootstrap the difference on the same reviews, and a gap under one point counts as a tie. Quick experiments ran on 500 reviews from one fold, which is only good to about ±2.5 points. Final numbers use the full test set.</p>
+
+<h2 id="finding-1-the-letter-trap">Finding 1: the letter trap</h2>
+
+<p>Our first prompt used letters. It seemed like the safe choice: two options, one letter, easy to parse. Then Qwen said “B” for 489 of 500 reviews, and accuracy was 0.488, which is slightly worse than a coin flip. It got stranger from there. Changing the instruction wording moved the share of positive answers anywhere from 0.98 to 0.02, and adding demonstrations flipped the bias, so that 418 of 500 answers became “negative”. Llama stayed near chance too, at 0.49 to 0.52.</p>
+
+<p>The surprise was the invalid rate: 0%. Every answer was a clean “A” or “B”, so the parser was happy. But a parser only asks “is this a valid answer?” It never asks “does this answer depend on the review?” So we now check two things: the invalid rate, and the share of answers each label gets. Then we asked for the word instead. Qwen answered “positive” or “negative”, the share of positive answers stayed between 0.37 and 0.53, and accuracy jumped to about 0.91. The model could read sentiment all along. It just had a favourite letter.</p>
+
+<p>We were not the first to meet this. Zhao et al. (2021) found that few-shot prompts lean towards the majority label, the most recent label and common tokens. They fix it by asking the model a content-free input such as “N/A” and correcting for the answer it gives, while our fix was simpler: ask for the word. They also warn that word labels can carry bias too, so we kept checking the label shares. This also changed how we read our early few-shot runs. With letters, demonstrations seemed to help a lot, but they were only pushing the model away from its favourite letter. They were not teaching it the task.</p>
+
+<h2 id="finding-2-demos-and-wording">Finding 2: demos and wording</h2>
+
+<p>With word framing in place, we asked the next question: do examples help? We tried one or four per class, shuffled or grouped by class, with five seeds each. Every setting landed between 0.908 and 0.912. Zero-shot got 0.910. On the full test set, four examples per class scored 0.911 ± 0.010 over three draws, against 0.918 with no examples, and cost about six times the GPU time (19.9 minutes against 3.1). One unlucky draw scored 0.900, which is 1.9 points below zero-shot.</p>
+
+<p><img src="/nlp1/assets/blog/2026/group53/ablations.png" alt="Prompting ablations for Qwen" /></p>
+
+<p>This fits Min et al. (2022). Across 12 models, they showed that replacing the gold labels in demonstrations barely hurt accuracy. What mattered was the label space, the input distribution and the format. Once our format was right, the examples added nothing. One caution: their models were larger, and in their work demonstrations did beat zero-shot on average.</p>
+
+<p>Next we changed the wording of the instruction. Qwen hardly noticed: 0.910, 0.908, 0.860 and 0.906 for four wordings. Llama noticed a lot. One wording scored 0.825 on the test set and another 0.898, a gap of 7.3 points (paired bootstrap CI [+6.9, +7.7]). We picked the better wording on a single fold, not on the test set, and we report both rows.</p>
+
+<p>Sclar et al. (2023) saw the same thing for formatting. Small changes such as separators or casing moved LLaMA-2-13B by up to 76 accuracy points, and bigger models did not remove it. We changed the instruction text, not the format, and our 7.3-point gap is smaller. Both results say the same thing: the score depends on how you ask.</p>
+
+<h2 id="robustness">Robustness</h2>
+
+<p>Do these results hold up when the data changes? We checked, using two simple Part 2 models as a reference: embed-and-pool, which averages word embeddings, and an LSTM. Their bars and bands show the min to max over 15 models, not a confidence interval.</p>
+
+<p><strong>Yelp reviews.</strong> We switched from movies to restaurants, using 2,000 balanced reviews from the Yelp data of Zhang et al. (2015). Qwen scored 0.952 [0.942, 0.961] and Llama (wording 1) 0.948, while the Part 2 models dropped to 0.843 (embed-and-pool) and 0.851 (LSTM). Qwen beat the LSTM by 10.1 points (paired CI [8.7, 11.4]). Yelp is easier than IMDB, so compare systems, not datasets.</p>
+
+<p><strong>Our contrast stress test.</strong> Then we tried to break the models. In Part 2, contrast words like “but” and “however” hurt the most, so we built an attack around them. Gardner et al. (2020) call such small edits contrast sets, though ours never change the label. We put k sentences of the opposite opinion in front of the review, followed by “However,”, so the real verdict still comes last. As a control, we added k neutral sentences instead.</p>
+
+<p>At k = 3, Qwen went from 0.917 to 0.859 [0.843, 0.874]. Embed-and-pool fell from 0.882 to 0.586 and the LSTM from 0.905 to 0.634, while the neutral sentences cost them less than half a point, so length was not the problem. Llama ended at 0.872 with wording 1 and 0.750 with wording 0.</p>
+
+<p><img src="/nlp1/assets/blog/2026/group53/robustness.png" alt="Accuracy under domain shift and the contrast stress test" /></p>
+
+<p>One warning: our clauses are templated and full of strong sentiment words, so this overstates the damage of real contrast. We read 20 perturbed reviews by hand, and the verdict stayed last in all of them.</p>
+
+<h2 id="what-does-this-entail">What does this entail?</h2>
+
+<p>In simple words, changing a word in the question made the model work! The model could read sentiment all along, and asking for a word instead of a letter took Qwen from a coin flip (0.488) to about 0.91. Adding examples didn’t actually help that much: they landed within noise of zero-shot and cost about six times the GPU time.</p>
+
+<p>Robustness told the same story. The prompted models beat our Part 2 models on Yelp by about 10 points and lost far less under the contrast attack (Qwen about 6 points, the Part 2 models 27 to 30), though they were not immune.</p>
+
+<p>So if you plan to use a small model, look at the answers, not only the score! A model that always says “B” can still pass a format check, so count how often each label shows up.</p>
+
+<p>There are limits. We tested only two small models, mostly on IMDB, and the stress test uses synthetic text, so it overstates natural contrast. We also did not try fine-tuning, paraphrased inputs or bigger models, which would show whether the fix survives training and new wording.</p>
+
+<p>If we started again, we would count the label shares from the very first run, run the ablations on more than 500 reviews, and swap our templated stress test for real contrast sentences.</p>
+
+<h2 id="references">References</h2>
+
+<p>Gardner, Matt et al. “Evaluating Models’ Local Decision Boundaries via Contrast Sets.” Findings of the Association for Computational Linguistics: EMNLP (2020): 1307-1323.</p>
+
+<p>Grattafiori, Aaron et al. “The Llama 3 Herd of Models.” ArXiv abs/2407.21783 (2024): n. pag.</p>
+
+<p>Maas, Andrew L. et al. “Learning Word Vectors for Sentiment Analysis.” Annual Meeting of the Association for Computational Linguistics (2011): 142-150.</p>
+
+<p>Min, Sewon et al. “Rethinking the Role of Demonstrations: What Makes In-Context Learning Work?” ArXiv abs/2202.12837 (2022): n. pag.</p>
+
+<p>Qwen Team. “Qwen2.5 Technical Report.” ArXiv abs/2412.15115 (2024): n. pag.</p>
+
+<p>Sclar, Melanie et al. “Quantifying Language Models’ Sensitivity to Spurious Features in Prompt Design or: How I learned to start worrying about prompt formatting.” ArXiv abs/2310.11324 (2023): n. pag.</p>
+
+<p>Zhang, Xiang et al. “Character-level Convolutional Networks for Text Classification.” ArXiv abs/1509.01626 (2015): n. pag.</p>
+
+<p>Zhao, Zi-Hao et al. “Calibrate Before Use: Improving Few-Shot Performance of Language Models.” ArXiv abs/2102.09690 (2021): n. pag.</p>
+
+<h2 id="ai-use">AI use</h2>
+
+<p><strong>Abhishek:</strong> I used Claude (from UvA AI Chat) for assistance in Parts 2 and 3. In Part 2, I used it to get the job scripts running on Snellius as I was having a lot of trouble with that, and we built two analyses together on top of the tutorial’s embedding loader and opinion-lexicon exercise. In Part 3, I used it for help with the analysis code, making the figures and also drafting a work split for the assignment, which Park and I reviewed and agreed on. I chose the research questions, the models, the datasets and the contrast stress test, and I wrote the experiment code.</p>
+
+<p><strong>Park:</strong></p>
+<ul>
+  <li>Usage on better wording for the blog</li>
+  <li>Explain how the code was set up at the start of each project, checking my pseudocode, and help with debugging</li>
+  <li>Understanding the assignments</li>
+  <li>Splitting up the work</li>
+  <li>Snellius commands</li>
+  <li>github command error debugging</li>
+</ul>
+
+  </div>
+
+  
+</article>
+
+            
+            <footer class="site-footer">
+                <!-- SVG icons from https://iconmonstr.com -->
+                
+                <!-- Github icon -->
+                <span class="my-span-icon">
+                    <a href="https://github.com/stuciaga" aria-label="stuciaga's GitHub" title="stuciaga's GitHub">
+                        <svg class="my-svg-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                    </a>
+                </span>
+                
+                <!-- RSS icon -->
+                
+                <span class="my-span-icon">
+                    <a href="http://localhost:4000/nlp1/feed.xml" aria-label="RSS feed" title="stuciaga's RSS feed">
+                        <svg class="my-svg-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M12 0c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm-3.374 17c-.897 0-1.626-.727-1.626-1.624s.729-1.624 1.626-1.624 1.626.727 1.626 1.624-.729 1.624-1.626 1.624zm3.885 0c-.03-3.022-2.485-5.474-5.511-5.504v-2.406c4.361.03 7.889 3.555 7.92 7.91h-2.409zm4.081 0c-.016-5.297-4.303-9.571-9.592-9.594v-2.406c6.623.023 11.985 5.384 12 12h-2.408z"/></svg>
+                    </a>
+                </span>
+                
+                
+                <!-- Contact icon -->
+                
+                
+                
+            </footer>
+        </section>
+        
+        <script>
+            var menu = document.querySelector("nav.site-nav");
+            var checkbox = document.getElementById("nav-trigger");
+            
+            // close menu if click outside menu
+            document.addEventListener("click", function(e) {
+                if (menu != e.target &&
+                        !isDescendant(menu, e.target)) {
+                    checkbox.checked = false;
+                }
+            }, false);
+            
+            function isDescendant(parent, child) {
+                var node = child.parentNode;
+                while (node != null) {
+                    if (node == parent) {
+                        return true;
+                    }
+                    node = node.parentNode;
+                }
+                return false;
+            }  
+        </script>
+        
+    </body>
+    </html>
+    

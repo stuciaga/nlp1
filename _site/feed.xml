@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" ><generator uri="https://jekyllrb.com/" version="3.10.0">Jekyll</generator><link href="http://localhost:4000/nlp1/feed.xml" rel="self" type="application/atom+xml" /><link href="http://localhost:4000/nlp1/" rel="alternate" type="text/html" /><updated>2026-12-11T20:22:26+01:00</updated><id>http://localhost:4000/nlp1/feed.xml</id><title type="html">NLP1</title><subtitle>NLP1 @ UvA/MSc-AI</subtitle><entry><title type="html">A for Apple, B for Broken? How One Word Fixed a Small Model</title><link href="http://localhost:4000/nlp1/2026/12/11/group53.html" rel="alternate" type="text/html" title="A for Apple, B for Broken? How One Word Fixed a Small Model" /><published>2026-12-11T00:00:00+01:00</published><updated>2026-12-11T00:00:00+01:00</updated><id>http://localhost:4000/nlp1/2026/12/11/group53</id><content type="html" xml:base="http://localhost:4000/nlp1/2026/12/11/group53.html"><![CDATA[<!-- Introduction -->
+<p>If you ask a model “Is this movie review positive?”, you expect a yes or no. Instead, you get “B” almost all the time, regardless of what the review says. The answer is useless, even though the model reads the review.</p>
+
+<p>The model has 0.5 billion parameters, and the task is simple: label each IMDB review as positive or negative. So why does it fail? The model can judge sentiment. What it gets wrong is how it reports that judgement. It answers with a letter when expecting a word as a response. The mismatch between the two causes the failure, and the rest of this blog displays how effective a small change made to the question can fix it.</p>
+
+<h2 id="the-dataset-a-letter-with-missing-pages-and-censored-words">The dataset: A letter with missing pages and censored words</h2>
+
+<p>You receive a letter with the last page torn off, and with some words censored. You would not trust a summary until you knew what was actually missing. The data used is like that letter, and three things are missing or distorted.</p>
+
+<ol>
+  <li>
+    <p>The dataset itself 
+IMDB is a dataset of movie reviews labelled positive or negative, released for sentiment research.</p>
+  </li>
+  <li>
+    <p>The missing last page</p>
+  </li>
+</ol>
+
+<p>Above 12% exceeded the 512 token limit, causing the model to only read the start of the reviews. Unfortunately, the verdict tends to be at the end, meaning the model could miss the page that matters most.</p>
+
+<ol>
+  <li>Which words are censored?</li>
+</ol>
+
+<p>Negations such as “not” and “never” appeared around 3.38 times per review. The default tokenizer setup removes stopwords and punctuation, reducing the negation to 0.26. A review that says “was not good” would read as “was good”, completely changing the sentiment of the review.</p>
+
+<p>A letter with missing pages can still be read, but only if you know which pages are gone. Check the data before you trust the results.</p>
+
+<h2 id="what-we-tested">What we tested</h2>
+
+<p>We wanted to know how far a tiny model could get with nothing but a prompt. So we took two instruction-tuned models. Qwen2.5-0.5B-Instruct is the one from the course tutorial, and it belongs to the family described by the Qwen Team (2024). Llama-3.2-1B-Instruct is one we added, from the Llama 3 family of Grattafiori et al. (2024). We asked each one to label the 24,678 IMDB test reviews. Maas et al. (2011) released the dataset.</p>
+
+<p>Every review went in with a short instruction, for example: “Classify the sentiment of the following movie review. Options: negative, positive. Answer with a single word (negative/positive) and nothing else.” We read the reply with a strict parser. If the model named both labels or neither, we counted the answer as invalid and tracked how often that happened. Reviews were cut at 512 tokens, and the model always gave its most likely answer (greedy decoding).</p>
+
+<p>We tried two ways of asking. With letter framing, the options look like “(A) negative, (B) positive” and the model answers with a letter. With word framing, it answers with the label itself.</p>
+
+<p><img src="/nlp1/assets/blog/2026/group53/setup.png" alt="How a review becomes a label, and the two ways we asked for it" /></p>
+
+<p>We report accuracy with 95% bootstrap confidence intervals. To compare two systems, we bootstrap the difference on the same reviews, and a gap under one point counts as a tie. Quick experiments ran on 500 reviews from one fold, which is only good to about ±2.5 points. Final numbers use the full test set.</p>
+
+<h2 id="finding-1-the-letter-trap">Finding 1: the letter trap</h2>
+
+<p>Our first prompt used letters. It seemed like the safe choice: two options, one letter, easy to parse. Then Qwen said “B” for 489 of 500 reviews, and accuracy was 0.488, which is slightly worse than a coin flip. It got stranger from there. Changing the instruction wording moved the share of positive answers anywhere from 0.98 to 0.02, and adding demonstrations flipped the bias, so that 418 of 500 answers became “negative”. Llama stayed near chance too, at 0.49 to 0.52.</p>
+
+<p>The surprise was the invalid rate: 0%. Every answer was a clean “A” or “B”, so the parser was happy. But a parser only asks “is this a valid answer?” It never asks “does this answer depend on the review?” So we now check two things: the invalid rate, and the share of answers each label gets. Then we asked for the word instead. Qwen answered “positive” or “negative”, the share of positive answers stayed between 0.37 and 0.53, and accuracy jumped to about 0.91. The model could read sentiment all along. It just had a favourite letter.</p>
+
+<p>We were not the first to meet this. Zhao et al. (2021) found that few-shot prompts lean towards the majority label, the most recent label and common tokens. They fix it by asking the model a content-free input such as “N/A” and correcting for the answer it gives, while our fix was simpler: ask for the word. They also warn that word labels can carry bias too, so we kept checking the label shares. This also changed how we read our early few-shot runs. With letters, demonstrations seemed to help a lot, but they were only pushing the model away from its favourite letter. They were not teaching it the task.</p>
+
+<h2 id="finding-2-demos-and-wording">Finding 2: demos and wording</h2>
+
+<p>With word framing in place, we asked the next question: do examples help? We tried one or four per class, shuffled or grouped by class, with five seeds each. Every setting landed between 0.908 and 0.912. Zero-shot got 0.910. On the full test set, four examples per class scored 0.911 ± 0.010 over three draws, against 0.918 with no examples, and cost about six times the GPU time (19.9 minutes against 3.1). One unlucky draw scored 0.900, which is 1.9 points below zero-shot.</p>
+
+<p><img src="/nlp1/assets/blog/2026/group53/ablations.png" alt="Prompting ablations for Qwen" /></p>
+
+<p>This fits Min et al. (2022). Across 12 models, they showed that replacing the gold labels in demonstrations barely hurt accuracy. What mattered was the label space, the input distribution and the format. Once our format was right, the examples added nothing. One caution: their models were larger, and in their work demonstrations did beat zero-shot on average.</p>
+
+<p>Next we changed the wording of the instruction. Qwen hardly noticed: 0.910, 0.908, 0.860 and 0.906 for four wordings. Llama noticed a lot. One wording scored 0.825 on the test set and another 0.898, a gap of 7.3 points (paired bootstrap CI [+6.9, +7.7]). We picked the better wording on a single fold, not on the test set, and we report both rows.</p>
+
+<p>Sclar et al. (2023) saw the same thing for formatting. Small changes such as separators or casing moved LLaMA-2-13B by up to 76 accuracy points, and bigger models did not remove it. We changed the instruction text, not the format, and our 7.3-point gap is smaller. Both results say the same thing: the score depends on how you ask.</p>
+
+<h2 id="robustness">Robustness</h2>
+
+<p>Do these results hold up when the data changes? We checked, using two simple Part 2 models as a reference: embed-and-pool, which averages word embeddings, and an LSTM. Their bars and bands show the min to max over 15 models, not a confidence interval.</p>
+
+<p><strong>Yelp reviews.</strong> We switched from movies to restaurants, using 2,000 balanced reviews from the Yelp data of Zhang et al. (2015). Qwen scored 0.952 [0.942, 0.961] and Llama (wording 1) 0.948, while the Part 2 models dropped to 0.843 (embed-and-pool) and 0.851 (LSTM). Qwen beat the LSTM by 10.1 points (paired CI [8.7, 11.4]). Yelp is easier than IMDB, so compare systems, not datasets.</p>
+
+<p><strong>Our contrast stress test.</strong> Then we tried to break the models. In Part 2, contrast words like “but” and “however” hurt the most, so we built an attack around them. Gardner et al. (2020) call such small edits contrast sets, though ours never change the label. We put k sentences of the opposite opinion in front of the review, followed by “However,”, so the real verdict still comes last. As a control, we added k neutral sentences instead.</p>
+
+<p>At k = 3, Qwen went from 0.917 to 0.859 [0.843, 0.874]. Embed-and-pool fell from 0.882 to 0.586 and the LSTM from 0.905 to 0.634, while the neutral sentences cost them less than half a point, so length was not the problem. Llama ended at 0.872 with wording 1 and 0.750 with wording 0.</p>
+
+<p><img src="/nlp1/assets/blog/2026/group53/robustness.png" alt="Accuracy under domain shift and the contrast stress test" /></p>
+
+<p>One warning: our clauses are templated and full of strong sentiment words, so this overstates the damage of real contrast. We read 20 perturbed reviews by hand, and the verdict stayed last in all of them.</p>
+
+<h2 id="what-does-this-entail">What does this entail?</h2>
+
+<p>In simple words, changing a word in the question made the model work! The model could read sentiment all along, and asking for a word instead of a letter took Qwen from a coin flip (0.488) to about 0.91. Adding examples didn’t actually help that much: they landed within noise of zero-shot and cost about six times the GPU time.</p>
+
+<p>Robustness told the same story. The prompted models beat our Part 2 models on Yelp by about 10 points and lost far less under the contrast attack (Qwen about 6 points, the Part 2 models 27 to 30), though they were not immune.</p>
+
+<p>So if you plan to use a small model, look at the answers, not only the score! A model that always says “B” can still pass a format check, so count how often each label shows up.</p>
+
+<p>There are limits. We tested only two small models, mostly on IMDB, and the stress test uses synthetic text, so it overstates natural contrast. We also did not try fine-tuning, paraphrased inputs or bigger models, which would show whether the fix survives training and new wording.</p>
+
+<p>If we started again, we would count the label shares from the very first run, run the ablations on more than 500 reviews, and swap our templated stress test for real contrast sentences.</p>
+
+<h2 id="references">References</h2>
+
+<p>Gardner, Matt et al. “Evaluating Models’ Local Decision Boundaries via Contrast Sets.” Findings of the Association for Computational Linguistics: EMNLP (2020): 1307-1323.</p>
+
+<p>Grattafiori, Aaron et al. “The Llama 3 Herd of Models.” ArXiv abs/2407.21783 (2024): n. pag.</p>
+
+<p>Maas, Andrew L. et al. “Learning Word Vectors for Sentiment Analysis.” Annual Meeting of the Association for Computational Linguistics (2011): 142-150.</p>
+
+<p>Min, Sewon et al. “Rethinking the Role of Demonstrations: What Makes In-Context Learning Work?” ArXiv abs/2202.12837 (2022): n. pag.</p>
+
+<p>Qwen Team. “Qwen2.5 Technical Report.” ArXiv abs/2412.15115 (2024): n. pag.</p>
+
+<p>Sclar, Melanie et al. “Quantifying Language Models’ Sensitivity to Spurious Features in Prompt Design or: How I learned to start worrying about prompt formatting.” ArXiv abs/2310.11324 (2023): n. pag.</p>
+
+<p>Zhang, Xiang et al. “Character-level Convolutional Networks for Text Classification.” ArXiv abs/1509.01626 (2015): n. pag.</p>
+
+<p>Zhao, Zi-Hao et al. “Calibrate Before Use: Improving Few-Shot Performance of Language Models.” ArXiv abs/2102.09690 (2021): n. pag.</p>
+
+<h2 id="ai-use">AI use</h2>
+
+<p><strong>Abhishek:</strong> I used Claude (from UvA AI Chat) for assistance in Parts 2 and 3. In Part 2, I used it to get the job scripts running on Snellius as I was having a lot of trouble with that, and we built two analyses together on top of the tutorial’s embedding loader and opinion-lexicon exercise. In Part 3, I used it for help with the analysis code, making the figures and also drafting a work split for the assignment, which Park and I reviewed and agreed on. I chose the research questions, the models, the datasets and the contrast stress test, and I wrote the experiment code.</p>
+
+<p><strong>Park:</strong></p>
+<ul>
+  <li>Usage on better wording for the blog</li>
+  <li>Explain how the code was set up at the start of each project, checking my pseudocode, and help with debugging</li>
+  <li>Understanding the assignments</li>
+  <li>Splitting up the work</li>
+  <li>Snellius commands</li>
+  <li>github command error debugging</li>
+</ul>]]></content><author><name></name></author><summary type="html"><![CDATA[If you ask a model “Is this movie review positive?”, you expect a yes or no. Instead, you get “B” almost all the time, regardless of what the review says. The answer is useless, even though the model reads the review.]]></summary></entry><entry><title type="html">Instructions</title><link href="http://localhost:4000/nlp1/2026/11/18/group0.html" rel="alternate" type="text/html" title="Instructions" /><published>2026-11-18T00:00:00+01:00</published><updated>2026-11-18T00:00:00+01:00</updated><id>http://localhost:4000/nlp1/2026/11/18/group0</id><content type="html" xml:base="http://localhost:4000/nlp1/2026/11/18/group0.html"><![CDATA[<h1 id="description">Description</h1>
+
+<p>As the final assignment in the course, you will write a blog post of maximum 1500 words (+- 10%), in which you present and <strong>discuss an interesting aspect of your research</strong> from the past 6 weeks. 
+This blog post is not meant to be a report with all details of the different things you tried throughout the course, and is also not meant to step-by-step tutorial to instruct others in how to carry out your experiments (though this is a popular category of blog posts), but rather <strong>focus on your highlights and the relevance but also challenges of the dataset you chose</strong>. 
+You are encouraged to include images (these can be figures with results, but also images or animations that illustrate your set-up), use less formal writing than you would find in an academic paper, and are not restricted to pre-specified sections like “Introduction”, “Related work” and “Methodology”. 
+Still, it is a scientific blog post, in which you not only cite the creators of the dataset and other artefacts you use, but also connect your findings to the literature. Here are some do’s and don’ts for writing blog posts (adapted from <a href="https://www.maastrichtuniversity.nl/blogger-dos-and-donts">Maastricht University’s Blogger Dos and Donts</a>):</p>
+
+<ul>
+  <li>Do: Be direct. Get to the point quickly.</li>
+  <li>Do: Be professional, but also be friendly.</li>
+  <li>Do: Use examples and anecdotes to clarify your points (Note that your statements should also be supported by evidence from your experiments, examples and anecdotes are not enough to make a point)</li>
+  <li>Do: Find a catchy title.</li>
+  <li>Do: Proofread and double check. Read your post backwards and make sure to spell check.</li>
+  <li>Do: Use short sentences. Simplify complex words. Divide long texts into paragraphs with headers.</li>
+  <li>
+    <p>Do: Use images. Pictures and graphics will make your blog more attractive.</p>
+  </li>
+  <li>Don’t: Ramble with run-on sentences that just keep on dragging or lengthy texts.</li>
+  <li>Don’t: Try to cover too many topics at once.</li>
+  <li>Don’t: Use profanity or unprofessional language.</li>
+  <li>Don’t: Use other people’s stuff without permission and credit.</li>
+  <li>Don’t: Combine too many style effects like <strong>bold</strong>, <em>italic</em>, or <ins>underline</ins>. Things become hard to read.</li>
+</ul>
+
+<p>Your target audience for the blog post is an NLP 1 peer, who now knows what a tokenizer is and how word embeddings work, but does not know the specifics of your dataset, of the tokenizer and word embeddings you might have used, or what experiments you conducted. 
+Your own TA will be grading your blog post, so for individual feedback please reach out to them during the dedicated seminar sessions.</p>
+
+<p>In the blog post, you should <strong>disclose any use of AI coding assistants / agents</strong> (this does not count towards the 1501 word word count).</p>
+
+<p>You will write the blog post in the same groups as you did the earlier assignments and submit it on Canvas.</p>
+
+<h1 id="write-your-post">Write your post</h1>
+
+<ol>
+  <li>Clone or fork our course’s <a href="https://github.com/nlp-illc/nlp1">repository</a>.</li>
+  <li>Write your blog post under <code class="language-plaintext highlighter-rouge">_posts/2026/year-month-day-groupN.md</code> substituting your group number for <code class="language-plaintext highlighter-rouge">groupN</code>.</li>
+  <li>If you need any assets, such as images, you can keep them under <code class="language-plaintext highlighter-rouge">/assets/blog/2026/groupN/</code></li>
+</ol>
+
+<p>Here’s an example of how you can link to assets:</p>
+
+<p><img src="/nlp1/assets/blog/2026/group0/nlp-cube.jpg" alt="The NLP cube" /></p>
+
+<p>To view the blogpost, you can host the website locally and view the result. From the site’s root repository run:</p>
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>bundle <span class="nb">install</span>  <span class="c"># usually needed the first time</span>
+bundle <span class="nb">exec </span>jekyll serve
+</code></pre></div></div>
+
+<h1 id="submit">Submit</h1>
+
+<p>You will write the blog post in the same groups as you did the earlier assignments and submit it on Canvas.</p>
+
+<p>The submission should be a single .zip file with the following structure:</p>
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>assets/
+assets/blog/
+assets/blog/2026
+assets/blog/2026/group0
+_posts/
+_posts/2026/
+_posts/2026/year-month-day-groupN.md
+</code></pre></div></div>
+
+<h1 id="publish">Publish</h1>
+
+<p>We will grade your post and provide feedback. Once we send you feedback, you may make minor changes to incorporate it. 
+Then, if you wish, you can open a pull request for us to publish your post.</p>
+
+<p>The decision to make the post publicly visible <strong>will not affect your grade</strong> in the assignment.</p>]]></content><author><name></name></author><summary type="html"><![CDATA[Description]]></summary></entry></feed>
